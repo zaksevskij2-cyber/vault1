@@ -77,7 +77,7 @@ $('#lb').disabled=false;$('#lb').textContent=LS.g('tv')?'Открыть':'Соз
 function doLock(){key=null;db={e:[],set:db.set};$('#ov').style.display='none';$('#list').innerHTML='';$('#lock').style.display='grid';$('#lh').textContent='Хранилище заблокировано.';$('#mp2').style.display='none';$('#lb').textContent='Открыть';$('#mp').focus()}
 function arm(){clearTimeout(tmr);if(key)tmr=setTimeout(()=>{doLock();toast('Автоблокировка')},(db.set.lock||300)*1000)}
 ['mousemove','keydown','click','touchstart'].forEach(ev=>addEventListener(ev,arm,{passive:true}));
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&key)doLock()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&key&&db.set.lockHide)doLock()});
 // ---- helpers
 const pool=p=>(/[a-zа-я]/.test(p)?26:0)+(/[A-ZА-Я]/.test(p)?26:0)+(/\d/.test(p)?10:0)+(/[^\w]/.test(p)?32:0);
 const bits=p=>p?Math.round(p.length*Math.log2(Math.max(pool(p),2))):0;
@@ -144,15 +144,23 @@ await save();X();draw();toast(`Добавлено ${a}, обновлено ${u},
 $('#ex').onclick=()=>{M(`<h3>ЭКСПОРТ</h3><div style="color:var(--m);font-size:12px">Скачивание файлов недоступно на опубликованной странице — скопируйте текст и сохраните в файл.</div><button id="e1">Зашифрованная копия (безопасно)</button><label class="c"><input type="checkbox" id="ec">Я понимаю: CSV хранит пароли открытым текстом</label><button id="e2">Обычный CSV (небезопасно)</button><textarea id="eo" readonly></textarea><button id="ec2">Копировать</button><button id="ex2">Закрыть</button>`);
 $('#ex2').onclick=X;$('#e1').onclick=()=>$('#eo').value=LS.g('tv');$('#e2').onclick=()=>{if(!$('#ec').checked){toast('Подтвердите предупреждение');return}$('#eo').value='name,url,username,password,note\n'+db.e.map(e=>[e.title,e.url,e.user,e.pass,e.notes].map(csvq).join(',')).join('\n')};$('#ec2').onclick=()=>{$('#eo').select();navigator.clipboard.writeText($('#eo').value).then(()=>toast('Скопировано'))}};
 // ---- settings / sync
-async function sync(){const t=Date.now();let r;try{const x=await fetch('http://127.0.0.1:8765/v1/sync',{headers:{Authorization:'Bearer '+(db.set.tok||'')},signal:AbortSignal.timeout(3000)});r={t,ok:x.ok,n:0,msg:x.ok?'':'Агент ответил '+x.status}}catch{r={t,ok:false,n:0,msg:'Локальный агент недоступен (127.0.0.1:8765)'}}
-db.set.sync.unshift(r);db.set.sync=db.set.sync.slice(0,20);await save();draw();toast(r.ok?'Синхронизировано':r.msg)}
+function mergeThorium(items){let ch=0,conf=0;for(const i of items){const h=hostOf(i.url);if(!h||!i.pass)continue;const ex=db.e.find(e=>hostOf(e.url)===h&&e.user===i.user),ts=i.modified||0;
+if(!ex){db.e.push({id:crypto.randomUUID(),title:h,url:'https://'+h,user:i.user,pass:i.pass,tags:['thorium'],cat:'Thorium',fav:0,notes:'',pin:'',sq:'',totp:'',sens:false,hist:[],updated:ts||Date.now()});ch++}
+else if(ex.pass!==i.pass){if(ts>ex.updated){ex.hist.unshift({p:ex.pass,t:ex.updated});ex.pass=i.pass;ex.updated=ts;ch++}else conf++}}
+return{changed:ch,conf}}
+async function sync(){const t=Date.now();let r;try{const x=await fetch('http://127.0.0.1:8765/v1/logins',{headers:{Authorization:'Bearer '+(db.set.tok||'')},signal:AbortSignal.timeout(30000)});
+if(x.status===401)r={t,ok:false,n:0,msg:'Неверный токен агента'};
+else if(!x.ok){const j=await x.json().catch(()=>({}));r={t,ok:false,n:0,msg:j.error||'Агент ответил '+x.status}}
+else{const j=await x.json();backup();const m=mergeThorium(j.items||[]);await save();r={t,ok:true,n:m.changed,msg:'',conf:m.conf}}}catch{r={t,ok:false,n:0,msg:'Локальный агент недоступен (127.0.0.1:8765)'}}
+db.set.sync.unshift(r);db.set.sync=db.set.sync.slice(0,20);await save();draw();toast(r.ok?('Синхронизировано · изменено '+r.n+(r.conf?', конфликтов '+r.conf:'')):r.msg)}
 $('#sy').onclick=sync;
 $('#se').onclick=()=>{M(`<h3>НАСТРОЙКИ</h3><div class="g2"><label class="f"><span>АВТОБЛОКИРОВКА, С</span><input id="s1" type="number" min="15" value="${db.set.lock}"></label><label class="f"><span>ОЧИСТКА БУФЕРА, С (0 = выкл)</span><input id="s2" type="number" min="0" value="${db.set.clip}"></label></div>
 <label class="f"><span>ПУТЬ К ПРОФИЛЮ THORIUM</span><input id="s3" value="${esc(db.set.path)}" placeholder="C:\\Users\\Вы\\AppData\\Local\\Thorium\\User Data\\Default  |  ~/.config/thorium/Default"></label>
 <label class="f"><span>ТОКЕН АГЕНТА</span><input id="s4" type="password" value="${esc(db.set.tok||'')}"></label><label class="f"><span>АВТОСИНХР., МИН (0 = выкл)</span><input id="s5" type="number" min="0" value="${db.set.iv}"></label>
+<label class="c"><input type="checkbox" id="s6" ${db.set.lockHide?'checked':''}>Блокировать при смене вкладки</label>
 <div class="log"><b>ЖУРНАЛ СИНХРОНИЗАЦИЙ</b><br>${db.set.sync.map(s=>`${new Date(s.t).toLocaleString('ru-RU')} · ${s.ok?'ок · изменено '+s.n:esc(s.msg)}`).join('<br>')||'пусто'}</div>
 <button class="pri" id="sv">Сохранить</button><button id="sx">Закрыть</button>`);$('#sx').onclick=X;
-$('#sv').onclick=async()=>{Object.assign(db.set,{lock:Math.max(15,+$('#s1').value||300),clip:Math.max(0,+$('#s2').value||0),path:$('#s3').value.trim(),tok:$('#s4').value,iv:Math.max(0,+$('#s5').value||0)});await save();setAuto();X();arm();toast('Настройки сохранены')}};
+$('#sv').onclick=async()=>{Object.assign(db.set,{lock:Math.max(15,+$('#s1').value||300),clip:Math.max(0,+$('#s2').value||0),path:$('#s3').value.trim(),tok:$('#s4').value,iv:Math.max(0,+$('#s5').value||0),lockHide:$('#s6').checked});await save();setAuto();X();arm();toast('Настройки сохранены')}};
 let at;function setAuto(){clearInterval(at);if(db.set.iv>0)at=setInterval(()=>key&&sync(),db.set.iv*6e4)}
 $('#lk').onclick=doLock;
 $('#th').onclick=()=>{const r=document.documentElement,l=(r.dataset.theme||(matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'))==='light';r.dataset.theme=l?'dark':'light'};
