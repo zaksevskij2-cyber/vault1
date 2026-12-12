@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>VAULT / THORIUM</title>
+<meta name="claude:search" content="Чёрно-белый менеджер паролей в браузере: мастер-пароль, шифрование AES-GCM 256 и PBKDF2, поиск, теги, генератор паролей, импорт CSV из Thorium/Chromium, автоблокировка. Похож на Bitwarden или KeePass.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#000;--fg:#fff;--m:#8c8c8c;--l:#2a2a2a;--p:#0c0c0c;--h:#161616;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#fff;--fg:#000;--m:#6b6b6b;--l:#d4d4d4;--p:#f6f6f6;--h:#ececec}}
+:root[data-theme="light"]{--bg:#fff;--fg:#000;--m:#6b6b6b;--l:#d4d4d4;--p:#f6f6f6;--h:#ececec}
+:root[data-theme="dark"]{--bg:#000;--fg:#fff;--m:#8c8c8c;--l:#2a2a2a;--p:#0c0c0c;--h:#161616}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--fg);font:14px/1.45 ui-monospace,"SF Mono",Menlo,Consolas,monospace;min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--l);padding:8px 10px;border-radius:0}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--fg);outline-offset:-1px}
+button{cursor:pointer}button:hover{background:var(--fg);color:var(--bg)}button.pri{background:var(--fg);color:var(--bg)}button.pri:hover{opacity:.85}
+.ic{padding:4px 8px}
+header{display:flex;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--l);flex-wrap:wrap}
+.logo{font-weight:700;letter-spacing:.2em}header input{flex:1;min-width:140px}
+.st{font-size:12px;color:var(--m);padding:0 16px;display:flex;gap:8px;align-items:center;height:30px;border-bottom:1px solid var(--l)}
+.dot{width:8px;height:8px;border:1px solid var(--fg);display:inline-block}.dot.ok{background:var(--fg)}
+main{display:grid;grid-template-columns:200px 1fr 260px;gap:0}
+aside{padding:16px;border-right:1px solid var(--l)}aside.r{border-right:0;border-left:1px solid var(--l)}
+aside h4{margin:16px 0 6px;font-size:11px;letter-spacing:.15em;color:var(--m);font-weight:400}aside h4:first-child{margin-top:0}
+.nav{display:block;width:100%;text-align:left;border:0;padding:6px 8px}.nav.on{background:var(--fg);color:var(--bg)}
+.tag{display:inline-block;border:1px solid var(--l);padding:1px 7px;margin:2px 2px 0 0;cursor:pointer;font-size:12px}.tag:hover,.tag.on{background:var(--fg);color:var(--bg)}
+#list{min-width:0}.row{display:grid;grid-template-columns:36px 1fr auto;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--l)}
+.row:hover{background:var(--p)}.fav{width:36px;height:36px;border:1px solid var(--fg);display:grid;place-items:center;font-weight:700;font-size:16px}
+.t{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.s{color:var(--m);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}.badge{border:1px solid var(--fg);font-size:10px;padding:0 4px;margin-left:6px;letter-spacing:.1em}
+.empty{padding:40px;text-align:center;color:var(--m)}
+#gen{display:grid;gap:8px}#gout{word-break:break-all;border:1px solid var(--l);padding:10px;background:var(--p);min-height:44px}
+.bar{height:4px;background:var(--l)}.bar i{display:block;height:100%;background:var(--fg)}
+label.c{display:flex;gap:8px;align-items:center}label.c input{width:auto}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;padding:12px;z-index:20}
+#md{background:var(--bg);border:1px solid var(--fg);width:min(560px,100%);max-height:92vh;overflow:auto;padding:20px;display:grid;gap:10px}
+#md h3{margin:0 0 4px;letter-spacing:.15em}#md textarea{min-height:110px;width:100%}#md .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.f{display:grid;gap:3px}.f span{font-size:11px;color:var(--m);letter-spacing:.1em}
+#lock{position:fixed;inset:0;background:var(--bg);z-index:30;display:grid;place-items:center;padding:16px}
+#lock form,#lock .box{width:min(380px,100%);display:grid;gap:12px;border:1px solid var(--fg);padding:28px}
+#lock h1{margin:0;letter-spacing:.3em;font-size:22px}.err{color:var(--fg);border:1px dashed var(--fg);padding:6px 8px;display:none}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 16px;display:none;z-index:40}
+.log{font-size:12px;color:var(--m);max-height:120px;overflow:auto}
+@media(max-width:900px){main{grid-template-columns:1fr}aside,aside.r{border:0;border-bottom:1px solid var(--l)}.row{grid-template-columns:32px 1fr}.bt{grid-column:1/-1;justify-content:flex-start}}
+</style></head><body>
+<div id="lock"><form id="lf"><h1>VAULT/THORIUM</h1><div id="lh" style="color:var(--m)"></div>
+<input id="mp" type="password" placeholder="Мастер-пароль" autocomplete="off" required>
+<input id="mp2" type="password" placeholder="Повторите мастер-пароль" autocomplete="off" style="display:none">
+<div class="err" id="le"></div><button class="pri" id="lb">Открыть</button>
+<div style="font-size:12px;color:var(--m)">AES-GCM 256 · PBKDF2-SHA256 · 310 000 итераций. Данные шифруются только в вашем браузере.</div></form></div>
+<header><span class="logo">VAULT/THORIUM</span><input id="q" placeholder="Поиск: сервис, URL, логин, тег, заметка   ( / )"><button class="pri" id="nw">+ Новая</button><button id="sy">Синхр.</button><button id="im">Импорт</button><button id="ex">Экспорт</button><button id="se">⚙</button><button id="th">◐</button><button id="lk">Блок</button></header>
+<div class="st"><span class="dot" id="sd"></span><span id="stx">Требует синхронизации</span><span style="margin-left:auto" id="cnt"></span></div>
+<main><aside><h4>РАЗДЕЛЫ</h4><div id="nav"></div><h4>КАТЕГОРИЯ</h4><select id="cat" style="width:100%"></select><h4>ТЕГИ</h4><div id="tags"></div></aside>
+<section id="list"></section>
+<aside class="r"><h4>ГЕНЕРАТОР</h4><div id="gen"><div id="gout"></div><div class="bar"><i id="gb"></i></div><div id="gi" style="font-size:12px;color:var(--m)"></div>
+<label>Длина: <b id="gl">20</b><input id="gr" type="range" min="8" max="64" value="20" style="width:100%;padding:0"></label>
+<label class="c"><input type="checkbox" id="g1" checked>A–Z</label><label class="c"><input type="checkbox" id="g2" checked>a–z</label><label class="c"><input type="checkbox" id="g3" checked>0–9</label><label class="c"><input type="checkbox" id="g4" checked>!@#$…</label><label class="c"><input type="checkbox" id="g5" checked>Без похожих (O0Il1)</label>
+<div style="display:flex;gap:6px"><button id="gg" class="pri" style="flex:1">Создать</button><button id="gc">Копир.</button></div></div>
+<h4>ГОРЯЧИЕ КЛАВИШИ</h4><div style="font-size:12px;color:var(--m)">/ поиск · N новая · S синхр. · L блок · Ctrl+Shift+L блок</div></aside></main>
+<div id="ov"><div id="md"></div></div><div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),enc=new TextEncoder,dec=new TextDecoder;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const b64=b=>{let s='';const u=new Uint8Array(b);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)},ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let key=null,salt=null,mem={},V={f:'all',tag:'',cat:'',q:''},tmr,db={e:[],set:{lock:300,clip:20,path:'',iv:0,sync:[]}};
+const LS={g(k){try{return localStorage.getItem(k)??mem[k]}catch{return mem[k]}},s(k,v){mem[k]=v;try{localStorage.setItem(k,v)}catch{}}};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)};
+const derive=async(pw,s)=>{const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:s,iterations:310000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])};
+const open_=async(o,k)=>JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(o.iv)},k,ub(o.data))));
+async function save(){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(db)));LS.s('tv',JSON.stringify({v:1,kdf:'PBKDF2-SHA256-310000',salt:b64(salt),iv:b64(iv),data:b64(ct)}))}
+const backup=()=>{const r=LS.g('tv');if(r)LS.s('tv_bak',r)};
+async function verify(pw){try{await open_(JSON.parse(LS.g('tv')),await derive(pw,salt));return true}catch{return false}}
+// ---- lock screen
+const raw0=LS.g('tv');if(!raw0){$('#lh').textContent='Первый запуск: создайте мастер-пароль. Восстановить его нельзя.';$('#mp2').style.display='';$('#lb').textContent='Создать хранилище'}else $('#lh').textContent='Хранилище заблокировано.';
+$('#lf').onsubmit=async e=>{e.preventDefault();const pw=$('#mp').value,er=$('#le');er.style.display='none';$('#lb').disabled=true;$('#lb').textContent='…';
+try{const raw=LS.g('tv');if(!raw){if(pw.length<8)throw Error('Минимум 8 символов');if(pw!==$('#mp2').value)throw Error('Пароли не совпадают');salt=crypto.getRandomValues(new Uint8Array(16));key=await derive(pw,salt);db.e=demo();await save()}
+else{const o=JSON.parse(raw);salt=ub(o.salt);const k=await derive(pw,salt);try{db=await open_(o,k);key=k}catch{throw Error('Неверный мастер-пароль')}}
+$('#lock').style.display='none';$('#mp').value=$('#mp2').value='';arm();draw();gen()}catch(x){er.textContent=x.message;er.style.display='block'}
+$('#lb').disabled=false;$('#lb').textContent=LS.g('tv')?'Открыть':'Создать хранилище'};
+function doLock(){key=null;db={e:[],set:db.set};$('#ov').style.display='none';$('#list').innerHTML='';$('#lock').style.display='grid';$('#lh').textContent='Хранилище заблокировано.';$('#mp2').style.display='none';$('#lb').textContent='Открыть';$('#mp').focus()}
+function arm(){clearTimeout(tmr);if(key)tmr=setTimeout(()=>{doLock();toast('Автоблокировка')},(db.set.lock||300)*1000)}
+['mousemove','keydown','click','touchstart'].forEach(ev=>addEventListener(ev,arm,{passive:true}));
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&key)doLock()});
+// ---- helpers
+const pool=p=>(/[a-zа-я]/.test(p)?26:0)+(/[A-ZА-Я]/.test(p)?26:0)+(/\d/.test(p)?10:0)+(/[^\w]/.test(p)?32:0);
+const bits=p=>p?Math.round(p.length*Math.log2(Math.max(pool(p),2))):0;
+const weak=p=>p.length<10||bits(p)<50||/^(.)\1+$|1234|password|qwerty|пароль/i.test(p);
+const dupset=()=>{const m={};db.e.forEach(e=>{if(e.pass)m[e.pass]=(m[e.pass]||0)+1});return m};
+const safeUrl=u=>{try{const x=new URL(/^[a-z]+:/i.test(u)?u:'https://'+u);return/^https?:$/.test(x.protocol)?x.href:null}catch{return null}};
+const fmt=t=>t?new Date(t).toLocaleDateString('ru-RU'):'—';
+function gen(){const a=$('#g5').checked?s=>s.replace(/[O0Il1|]/g,''):s=>s;let ch='';if($('#g1').checked)ch+=a('ABCDEFGHIJKLMNOPQRSTUVWXYZ');if($('#g2').checked)ch+=a('abcdefghijklmnopqrstuvwxyz');if($('#g3').checked)ch+=a('0123456789');if($('#g4').checked)ch+='!@#$%^&*()-_=+[]{};:,.?';if(!ch)ch='abcdefghijklmnopqrstuvwxyz';const n=+$('#gr').value,r=crypto.getRandomValues(new Uint32Array(n));let o='';for(const v of r)o+=ch[v%ch.length];$('#gout').textContent=o;$('#gl').textContent=n;const b=Math.round(n*Math.log2(ch.length));$('#gb').style.width=Math.min(100,b/1.28)+'%';$('#gi').textContent=b+' бит · '+(b<50?'слабый':b<80?'средний':b<110?'сильный':'отличный');return o}
+['gg','gr','g1','g2','g3','g4','g5'].forEach(i=>$('#'+i).oninput=$('#'+i).onclick=gen);$('#gc').onclick=()=>copy($('#gout').textContent,'Пароль');
+async function copy(t,n){try{await navigator.clipboard.writeText(t);toast(n+' скопирован · очистка через '+db.set.clip+' с');const s=db.set.clip;if(s)setTimeout(()=>navigator.clipboard.writeText(' ').catch(()=>{}),s*1000)}catch{toast('Буфер обмена недоступен')}}
+function demo(){const n=Date.now(),d=x=>n-x*864e5,mk=(t,u,l,p,tg,c,f)=>({id:crypto.randomUUID(),title:t,url:u,user:l,pass:p,tags:tg,cat:c,fav:f,notes:'Демо-запись',pin:'',sq:'',totp:'',sens:false,hist:[],updated:d(Math.random()*300|0)});
+return[mk('Gmail','https://mail.google.com','demo@example.com','Xk9#vR2$mLq7!wZp','почта,важное','Почта',1),mk('GitHub','https://github.com','demo-dev','hunter2','работа,код','Работа',1),mk('Steam','https://store.steampowered.com','player_one','hunter2','игры','Игры',0),mk('Dropbox','dropbox.com','demo@example.com','abc123','облако','Облако',0),mk('Университет','https://edu.example.org','student42','Tr0ub4dor&3-demo','учёба','Учёба',1),mk('Форум','javascript:alert(1)','guest','qwerty','тест','Прочее',0)]}
+// ---- list
+function draw(){const dp=dupset(),q=V.q.toLowerCase();let L=db.e.filter(e=>{if(V.f==='fav'&&!e.fav)return false;if(V.f==='weak'&&!weak(e.pass))return false;if(V.f==='dup'&&dp[e.pass]<2)return false;if(V.tag&&!e.tags.includes(V.tag))return false;if(V.cat&&e.cat!==V.cat)return false;return!q||[e.title,e.url,e.user,e.notes,e.tags.join(' ')].join(' ').toLowerCase().includes(q)}).sort((a,b)=>a.title.localeCompare(b.title));
+const cnt={all:db.e.length,fav:db.e.filter(e=>e.fav).length,weak:db.e.filter(e=>weak(e.pass)).length,dup:db.e.filter(e=>dp[e.pass]>1).length};
+$('#nav').innerHTML=[['all','Все'],['fav','★ Избранное'],['weak','Слабые'],['dup','Дубликаты']].map(([k,n])=>`<button class="nav ${V.f===k?'on':''}" data-f="${k}">${n} (${cnt[k]})</button>`).join('');
+const cats=[...new Set(db.e.map(e=>e.cat).filter(Boolean))].sort();$('#cat').innerHTML='<option value="">Все</option>'+cats.map(c=>`<option ${V.cat===c?'selected':''}>${esc(c)}</option>`).join('');
+const tg=[...new Set(db.e.flatMap(e=>e.tags))].sort();$('#tags').innerHTML=tg.map(t=>`<span class="tag ${V.tag===t?'on':''}" data-t="${esc(t)}">${esc(t)}</span>`).join('')||'<span style="color:var(--m)">нет</span>';
+$('#cnt').textContent=L.length+' / '+db.e.length;
+$('#list').innerHTML=L.length?L.map(e=>{const u=safeUrl(e.url),w=weak(e.pass),d=dp[e.pass]>1;return`<div class="row" data-id="${e.id}"><div class="fav">${esc((e.title[0]||'?').toUpperCase())}</div><div style="min-width:0"><div class="t">${e.fav?'★ ':''}${esc(e.title)}${w?'<span class="badge">СЛАБЫЙ</span>':''}${d?'<span class="badge">ДУБЛЬ</span>':''}</div><div class="s">${esc(e.user)} · <span class="pw">••••••••••</span> · ${fmt(e.updated)}</div><div class="s">${e.tags.map(t=>`<span class="tag" data-t="${esc(t)}">${esc(t)}</span>`).join('')}</div></div><div class="bt"><button data-a="cu">Логин</button><button data-a="cp">Пароль</button><button class="ic" data-a="ey">👁</button>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer"><button>↗</button></a>`:''}<button data-a="ed">Ред.</button></div></div>`}).join(''):'<div class="empty">Ничего не найдено</div>';
+const ok=db.set.sync.length&&db.set.sync[0].ok;$('#sd').className='dot'+(ok?' ok':'');$('#stx').textContent=ok?'Синхронизировано с Thorium':db.set.sync.length?'Ошибка синхронизации: '+db.set.sync[0].msg:'Требует синхронизации'}
+$('#q').oninput=e=>{V.q=e.target.value;draw()};$('#cat').onchange=e=>{V.cat=e.target.value;draw()};
+$('#nav').onclick=e=>{const f=e.target.dataset.f;if(f){V.f=f;draw()}};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-t]');if(t){V.tag=V.tag===t.dataset.t?'':t.dataset.t;draw()}});
+async function guard(en,fn){if(!en.sens){fn();return}ask('Подтвердите мастер-паролем',async pw=>{if(await verify(pw)){fn();return true}toast('Неверный мастер-пароль');return false})}
+$('#list').onclick=e=>{const b=e.target.closest('button[data-a]');if(!b)return;const r=b.closest('.row'),en=db.e.find(x=>x.id===r.dataset.id),a=b.dataset.a;
+if(a==='cu')copy(en.user,'Логин');if(a==='cp')guard(en,()=>copy(en.pass,'Пароль'));if(a==='ed')edit(en);
+if(a==='ey'){const s=r.querySelector('.pw');if(s.dataset.v){s.textContent='••••••••••';delete s.dataset.v}else guard(en,()=>{s.textContent=en.pass;s.dataset.v=1;setTimeout(()=>{s.textContent='••••••••••';delete s.dataset.v},10000)})}};
+// ---- modal
+const M=h=>{$('#md').innerHTML=h;$('#ov').style.display='flex'};const X=()=>$('#ov').style.display='none';
+$('#ov').onmousedown=e=>{if(e.target.id==='ov')X()};
+function ask(t,fn){M(`<h3>${esc(t)}</h3><input id="ap" type="password" placeholder="Мастер-пароль"><div class="err" id="ae"></div><div class="g2"><button id="ax">Отмена</button><button class="pri" id="ay">OK</button></div>`);$('#ap').focus();$('#ax').onclick=X;const go=async()=>{if(await fn($('#ap').value)!==false)X()};$('#ay').onclick=go;$('#ap').onkeydown=e=>{if(e.key==='Enter')go()}}
+function edit(en){const n=!en;en=en||{id:crypto.randomUUID(),title:'',url:'',user:'',pass:'',tags:[],cat:'',fav:0,notes:'',pin:'',sq:'',totp:'',sens:false,hist:[]};
+const f=(k,l,t='text')=>`<label class="f"><span>${l}</span><input id="f_${k}" type="${t}" value="${esc(Array.isArray(en[k])?en[k].join(', '):en[k])}" autocomplete="off"></label>`;
+M(`<h3>${n?'НОВАЯ ЗАПИСЬ':'РЕДАКТИРОВАНИЕ'}</h3>${f('title','Название')}${f('url','URL')}<div class="g2">${f('user','Логин / email')}${f('cat','Категория')}</div>
+<label class="f"><span>ПАРОЛЬ</span><div style="display:flex;gap:4px"><input id="f_pass" type="password" value="${esc(en.pass)}" style="flex:1" autocomplete="new-password"><button id="fe">👁</button><button id="fg">Ген.</button></div><div class="bar"><i id="fb" style="width:0"></i></div></label>
+${f('tags','Теги (через запятую)')}<div class="g2">${f('pin','PIN')}${f('sq','Секретный вопрос')}</div>${f('totp','TOTP секрет (base32)')}
+<label class="f"><span>ЗАМЕТКИ</span><textarea id="f_notes">${esc(en.notes)}</textarea></label>
+<label class="c"><input type="checkbox" id="f_fav" ${en.fav?'checked':''}>Избранное</label><label class="c"><input type="checkbox" id="f_sens" ${en.sens?'checked':''}>Защитить (мастер-пароль при показе/копировании)</label>
+${en.hist.length?`<div class="log"><b>ИСТОРИЯ ПАРОЛЯ</b><br>${en.hist.map(h=>`${fmt(h.t)} · <span class="hv" data-p="${esc(h.p)}">•••••• (клик)</span>`).join('<br>')}</div>`:''}
+<div class="g2">${n?'<span></span>':'<button id="fd">Удалить</button>'}<button class="pri" id="fs">Сохранить</button></div><button id="fx">Отмена</button>`);
+const up=()=>{$('#fb').style.width=Math.min(100,bits($('#f_pass').value)/1.2)+'%'};up();$('#f_pass').oninput=up;
+$('#fe').onclick=()=>{const p=$('#f_pass');p.type=p.type==='password'?'text':'password'};$('#fg').onclick=()=>{$('#f_pass').value=gen();up()};$('#fx').onclick=X;
+document.querySelectorAll('.hv').forEach(s=>s.onclick=()=>{s.textContent=s.dataset.p});
+if(!n)$('#fd').onclick=()=>ask('Удалить запись? Введите мастер-пароль',async pw=>{if(!await verify(pw)){toast('Неверный пароль');return false}backup();db.e=db.e.filter(x=>x.id!==en.id);await save();draw();toast('Удалено (бэкап создан)')});
+$('#fs').onclick=async()=>{const g=k=>$('#f_'+k).value.trim();if(!g('title')){toast('Укажите название');return}const np=$('#f_pass').value;if(!n&&np!==en.pass&&en.pass)en.hist.unshift({p:en.pass,t:en.updated});
+Object.assign(en,{title:g('title'),url:g('url'),user:g('user'),cat:g('cat'),pass:np,tags:g('tags').split(',').map(s=>s.trim()).filter(Boolean),pin:g('pin'),sq:g('sq'),totp:g('totp'),notes:$('#f_notes').value,fav:$('#f_fav').checked?1:0,sens:$('#f_sens').checked,updated:Date.now()});
+if(n)db.e.push(en);await save();X();draw();toast('Сохранено')}}
+$('#nw').onclick=()=>edit();
+// ---- CSV
+function parseCSV(t){const r=[];let row=[],c='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(c);c=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(c);c='';if(row.some(x=>x))r.push(row);row=[]}else c+=ch}row.push(c);if(row.some(x=>x))r.push(row);return r}
+const csvq=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+$('#im').onclick=()=>{M(`<h3>ИМПОРТ CSV (Thorium / Chromium)</h3><div style="color:var(--m);font-size:12px">Столбцы: name, url, username, password, note. Выберите файл или вставьте текст.</div><input type="file" id="if" accept=".csv,text/csv"><textarea id="it" placeholder="name,url,username,password,note"></textarea><button id="ip">Предпросмотр</button><div id="iv"></div><button id="ix">Закрыть</button>`);$('#ix').onclick=X;
+$('#if').onchange=e=>{const r=new FileReader;r.onload=()=>$('#it').value=r.result;r.readAsText(e.target.files[0])};
+$('#ip').onclick=()=>{let rows;try{rows=parseCSV($('#it').value)}catch{rows=[]}const h=(rows.shift()||[]).map(x=>x.trim().toLowerCase());const ix=k=>h.indexOf(k);
+if(ix('password')<0||!rows.length){$('#iv').innerHTML='<div class="err" style="display:block">Некорректный CSV: нужен заголовок со столбцом password</div>';return}
+const it=rows.map(r=>({title:r[ix('name')]||r[ix('url')]||'Без названия',url:r[ix('url')]||'',user:r[ix('username')]||'',pass:r[ix('password')]||'',notes:r[ix('note')]||''}));
+const ex=i=>db.e.find(e=>e.url===i.url&&e.user===i.user),dn=it.filter(ex).length;
+$('#iv').innerHTML=`<div>Записей: <b>${it.length}</b> · дубликатов: <b>${dn}</b></div><div class="log">${it.slice(0,8).map(i=>esc(i.title)+' · '+esc(i.user)).join('<br>')}</div><label class="f"><span>ПРИ ДУБЛИКАТЕ</span><select id="is"><option value="skip">Пропустить</option><option value="upd">Обновить</option><option value="new">Создать новую</option></select></label><button class="pri" id="ia">Импортировать (с бэкапом)</button>`;
+$('#ia').onclick=async()=>{backup();const s=$('#is').value;let a=0,u=0,k=0;for(const i of it){const d=ex(i);const mk=()=>({id:crypto.randomUUID(),...i,tags:[],cat:'Импорт',fav:0,pin:'',sq:'',totp:'',sens:false,hist:[],updated:Date.now()});
+if(!d){db.e.push(mk());a++}else if(s==='skip')k++;else if(s==='upd'){if(d.pass!==i.pass){d.hist.unshift({p:d.pass,t:d.updated});d.pass=i.pass}d.title=i.title;d.notes=i.notes;d.updated=Date.now();u++}else{db.e.push(mk());a++}}
+await save();X();draw();toast(`Добавлено ${a}, обновлено ${u}, пропущено ${k}`)}}};
+$('#ex').onclick=()=>{M(`<h3>ЭКСПОРТ</h3><div style="color:var(--m);font-size:12px">Скачивание файлов недоступно на опубликованной странице — скопируйте текст и сохраните в файл.</div><button id="e1">Зашифрованная копия (безопасно)</button><label class="c"><input type="checkbox" id="ec">Я понимаю: CSV хранит пароли открытым текстом</label><button id="e2">Обычный CSV (небезопасно)</button><textarea id="eo" readonly></textarea><button id="ec2">Копировать</button><button id="ex2">Закрыть</button>`);
+$('#ex2').onclick=X;$('#e1').onclick=()=>$('#eo').value=LS.g('tv');$('#e2').onclick=()=>{if(!$('#ec').checked){toast('Подтвердите предупреждение');return}$('#eo').value='name,url,username,password,note\n'+db.e.map(e=>[e.title,e.url,e.user,e.pass,e.notes].map(csvq).join(',')).join('\n')};$('#ec2').onclick=()=>{$('#eo').select();navigator.clipboard.writeText($('#eo').value).then(()=>toast('Скопировано'))}};
+// ---- settings / sync
+async function sync(){const t=Date.now();let r;try{const x=await fetch('http://127.0.0.1:8765/v1/sync',{headers:{Authorization:'Bearer '+(db.set.tok||'')},signal:AbortSignal.timeout(3000)});r={t,ok:x.ok,n:0,msg:x.ok?'':'Агент ответил '+x.status}}catch{r={t,ok:false,n:0,msg:'Локальный агент недоступен (127.0.0.1:8765)'}}
+db.set.sync.unshift(r);db.set.sync=db.set.sync.slice(0,20);await save();draw();toast(r.ok?'Синхронизировано':r.msg)}
+$('#sy').onclick=sync;
+$('#se').onclick=()=>{M(`<h3>НАСТРОЙКИ</h3><div class="g2"><label class="f"><span>АВТОБЛОКИРОВКА, С</span><input id="s1" type="number" min="15" value="${db.set.lock}"></label><label class="f"><span>ОЧИСТКА БУФЕРА, С (0 = выкл)</span><input id="s2" type="number" min="0" value="${db.set.clip}"></label></div>
+<label class="f"><span>ПУТЬ К ПРОФИЛЮ THORIUM</span><input id="s3" value="${esc(db.set.path)}" placeholder="C:\\Users\\Вы\\AppData\\Local\\Thorium\\User Data\\Default  |  ~/.config/thorium/Default"></label>
+<label class="f"><span>ТОКЕН АГЕНТА</span><input id="s4" type="password" value="${esc(db.set.tok||'')}"></label><label class="f"><span>АВТОСИНХР., МИН (0 = выкл)</span><input id="s5" type="number" min="0" value="${db.set.iv}"></label>
+<div class="log"><b>ЖУРНАЛ СИНХРОНИЗАЦИЙ</b><br>${db.set.sync.map(s=>`${new Date(s.t).toLocaleString('ru-RU')} · ${s.ok?'ок · изменено '+s.n:esc(s.msg)}`).join('<br>')||'пусто'}</div>
+<button class="pri" id="sv">Сохранить</button><button id="sx">Закрыть</button>`);$('#sx').onclick=X;
+$('#sv').onclick=async()=>{Object.assign(db.set,{lock:Math.max(15,+$('#s1').value||300),clip:Math.max(0,+$('#s2').value||0),path:$('#s3').value.trim(),tok:$('#s4').value,iv:Math.max(0,+$('#s5').value||0)});await save();setAuto();X();arm();toast('Настройки сохранены')}};
+let at;function setAuto(){clearInterval(at);if(db.set.iv>0)at=setInterval(()=>key&&sync(),db.set.iv*6e4)}
+$('#lk').onclick=doLock;
+$('#th').onclick=()=>{const r=document.documentElement,l=(r.dataset.theme||(matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'))==='light';r.dataset.theme=l?'dark':'light'};
+addEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='l'){e.preventDefault();doLock();return}
+if(!key||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||$('#ov').style.display==='flex')return;
+if(e.key==='/'){e.preventDefault();$('#q').focus()}else if(e.key==='n')edit();else if(e.key==='l')doLock();else if(e.key==='s')sync()});
+addEventListener('keydown',e=>{if(e.key==='Escape')X()});
+// ---- мост с расширением (только внутри этого окна)
+const hostOf=h=>{try{return new URL(/^[a-z]+:/i.test(h)?h:'https://'+h).hostname.replace(/^www\./,'')}catch{return''}};
+const matchE=(e,h)=>{const x=hostOf(e.url);return!!x&&(x===h||h.endsWith('.'+x))};
+function offer(d){const h=hostOf(d.host),ex=db.e.find(e=>matchE(e,h)&&e.user===d.user);if(ex&&ex.pass===d.pass)return;
+M(`<h3>СОХРАНИТЬ ЛОГИН?</h3><div>${esc(h)}<br>${esc(d.user)}<br><span style="color:var(--m)">${ex?'Пароль изменился — обновить запись':'Новая запись'}</span></div><div class="g2"><button id="ox">Пропустить</button><button class="pri" id="oy">Сохранить</button></div>`);
+$('#ox').onclick=X;$('#oy').onclick=async()=>{backup();if(ex){ex.hist.unshift({p:ex.pass,t:ex.updated});ex.pass=d.pass;ex.updated=Date.now()}else db.e.push({id:crypto.randomUUID(),title:h,url:'https://'+h,user:d.user,pass:d.pass,tags:[],cat:'Расширение',fav:0,notes:'',pin:'',sq:'',totp:'',sens:false,hist:[],updated:Date.now()});await save();X();draw();toast('Сохранено')}}
+addEventListener('message',e=>{const d=e.data;if(e.source!==window||!d||d.tvx!==1)return;const R=res=>window.postMessage({tvx:2,id:d.id,res},'*');
+if(d.op==='hello')return window.postMessage({tvx:2,hello:1},'*');
+if(!key)return R({locked:true});
+if(d.op==='status')return R({locked:false});
+if(d.op==='list')return R({items:db.e.filter(x=>matchE(x,hostOf(d.host))).map(x=>({id:x.id,title:x.title,user:x.user,sens:!!x.sens}))});
+if(d.op==='get'){const en=db.e.find(x=>x.id===d.id);if(!en||!matchE(en,hostOf(d.host)))return R({error:'Сайт не совпадает с записью'});if(en.sens)return R({error:'Защищённая запись: откройте её в хранилище'});return R({user:en.user,pass:en.pass})}
+if(d.op==='add'){if($('#ov').style.display==='flex')return R({busy:true});offer(d);return R({ok:true})}});
+let _wu=false;setInterval(()=>{const u=!!key;if(u&&!_wu)window.postMessage({tvx:2,unlocked:1},'*');_wu=u},1000);
+$('#mp').focus();
+</script></body></html>
